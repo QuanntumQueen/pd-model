@@ -112,3 +112,99 @@ stages:
       hash: md5
       md5: 2c6a51d468eac13ada3e8b5e62b9ec7a
       size: 829
+  train_nn:
+    cmd: python -m src.nn.train_nn
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 24bfcbe3883b30c1cb5e6fde00052bf1
+      size: 539706
+    - path: data/processed/train.csv
+      hash: md5
+      md5: dd9c32e374cfab519a47be7047133627
+      size: 2156589
+    - path: src/features/build_features.py
+      hash: md5
+      md5: 98f5e7e6c888d6023b2eb2e9d4405694
+      size: 2027
+    - path: src/models/pipeline.py
+      hash: md5
+      md5: b0134eed6a7bd4daeb413687755831af
+      size: 1423
+    - path: src/nn/model.py
+      hash: md5
+      md5: 52ee7f4f4800503acb07f3a2f3665ed4
+      size: 677
+    - path: src/nn/train_nn.py
+      hash: md5
+      md5: bc733de8f52aed46a6366dd7917e6bf2
+      size: 4495
+    outs:
+    - path: models/nn_model.pt
+      hash: md5
+      md5: 00621c0f8a3e418c75b15149733dfba7
+      size: 22369
+    - path: models/nn_preprocessor.pkl
+      hash: md5
+      md5: 3ac486a4595b81a17d201124822f1a4c
+      size: 5788
+    - path: reports/nn_metrics.json
+      hash: md5
+      md5: c67259d5b1d6c5d0482e20e7938bcd8f
+      size: 259
+  export_onnx:
+    cmd: python -m src.nn.onnx_export && python -m src.nn.validate_onnx
+    deps:
+    - path: models/nn_model.pt
+      hash: md5
+      md5: 00621c0f8a3e418c75b15149733dfba7
+      size: 22369
+    - path: models/nn_preprocessor.pkl
+      hash: md5
+      md5: 3ac486a4595b81a17d201124822f1a4c
+      size: 5788
+    - path: reports/nn_metrics.json
+      hash: md5
+      md5: c67259d5b1d6c5d0482e20e7938bcd8f
+      size: 259
+    - path: src/nn/artifacts.py
+      hash: md5
+      md5: 6cea24af691e46faacfcc03b1c29c99d
+      size: 1070
+    - path: src/nn/onnx_export.py
+      hash: md5
+      md5: 0d98609ade21f770caa19c7b4692faf5
+      size: 1449
+    - path: src/nn/validate_onnx.py
+      hash: md5
+      md5: 94779cfbbb12ba11a00d522cda9dc611
+      size: 1857
+    outs:
+    - path: models/nn_model.onnx
+      hash: md5
+      md5: cc9d550ac8b2b1830b8c961a4b680ff4
+      size: 29368
+  quantize:
+    cmd: python -m src.nn.quantize
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: dd9c32e374cfab519a47be7047133627
+      size: 2156589
+    - path: models/nn_model.onnx
+      hash: md5
+      md5: cc9d550ac8b2b1830b8c961a4b680ff4
+      size: 29368
+    - path: models/nn_preprocessor.pkl
+      hash: md5
+      md5: 3ac486a4595b81a17d201124822f1a4c
+      size: 5788
+    - path: src/nn/quantize.py
+      hash: md5
+      md5: 4437c2db7e69ee54fdadb3929cdde92e
+      size: 2508
+    outs:
+    - path: models/nn_model_int8.onnx
+      hash: md5
+      md5: 3f30973331151cc0aadfcae06d57b392
+      size: 16651

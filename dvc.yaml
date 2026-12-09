@@ -48,3 +48,45 @@ stages:
     outs:
       - reports/psi_report.csv:
           cache: false
+
+  train_nn:
+    cmd: python -m src.nn.train_nn
+    deps:
+      - src/nn/train_nn.py
+      - src/nn/model.py
+      - src/models/pipeline.py
+      - src/features/build_features.py
+      - data/processed/train.csv
+      - data/processed/test.csv
+    outs:
+      - models/nn_model.pt:
+          cache: false
+      - models/nn_preprocessor.pkl:
+          cache: false
+    metrics:
+      - reports/nn_metrics.json:
+          cache: false
+
+  export_onnx:
+    cmd: python -m src.nn.onnx_export && python -m src.nn.validate_onnx
+    deps:
+      - src/nn/onnx_export.py
+      - src/nn/validate_onnx.py
+      - src/nn/artifacts.py
+      - models/nn_model.pt
+      - models/nn_preprocessor.pkl
+      - reports/nn_metrics.json
+    outs:
+      - models/nn_model.onnx:
+          cache: false
+
+  quantize:
+    cmd: python -m src.nn.quantize
+    deps:
+      - src/nn/quantize.py
+      - models/nn_model.onnx
+      - models/nn_preprocessor.pkl
+      - data/processed/train.csv
+    outs:
+      - models/nn_model_int8.onnx:
+          cache: false

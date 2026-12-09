@@ -1,0 +1,13 @@
+{
+  "model": "credit_net",
+  "val_roc_auc": 0.7861,
+  "test_roc_auc": 0.7699,
+  "test_gini": 0.5398,
+  "test_precision": 0.4846,
+  "test_recall": 0.5807,
+  "test_f1": 0.5283,
+  "threshold": 0.22,
+  "best_epoch": 23,
+  "n_features": 41,
+  "fit_time_sec": 7.8
+}

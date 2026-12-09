@@ -11,10 +11,14 @@ data/raw/*
 data/processed/*
 !data/processed/.gitkeep
 
-# Модели: в git только итоговая модель (150 КБ), нужна для Docker
+# Модели: в git только итоговые модели, они маленькие и нужны для Docker и тестов
 models/*
 !models/.gitkeep
 !models/model.pkl
+!models/nn_model.pt
+!models/nn_model.onnx
+!models/nn_model_int8.onnx
+!models/nn_preprocessor.pkl
 
 # MLflow: локальная база экспериментов
 mlruns/

@@ -1,19 +1,24 @@
 # REST API модели вероятности дефолта. Запуск: uvicorn src.api.app:app --port 8000
+
 import json
+import os
 import joblib
 import pandas as pd
 from fastapi import FastAPI
+from src.api.onnx_predictor import OnnxPredictor
 from src.api.schemas import Client, Prediction
 from src.config import ROOT
 
 MODEL_PATH = ROOT / "models" / "model.pkl"
 METRICS_PATH = ROOT / "reports" / "metrics.json"
+NN_BACKEND = os.getenv("NN_BACKEND", "onnx")  # onnx (CPU) или torch-cuda (GPU)
 
-app = FastAPI(title="PD-модель: вероятность дефолта по кредитной карте", version="1.0")
+app = FastAPI(title="PD-модель: вероятность дефолта по кредитной карте", version="2.0")
 state = {}
+nn_state = {}
 
 
-# Загружает модель и порог один раз, при первом запросе
+# Загружает модель и порог 1 раз, при первом запросе
 def load_model():
     if "model" not in state:
         state["model"] = joblib.load(MODEL_PATH)
@@ -22,13 +27,25 @@ def load_model():
     return state["model"], state["threshold"]
 
 
-# Проверка, что сервис работает
+# Нейросеть загружается 1 раз, при первом запросе к /v2/predict
+def load_nn():
+    if "predictor" not in nn_state:
+        if NN_BACKEND == "torch-cuda":
+            from src.api.torch_predictor import TorchPredictor  # PyTorch нужен только для GPU
+
+            nn_state["predictor"] = TorchPredictor("cuda")
+        else:
+            nn_state["predictor"] = OnnxPredictor()
+    return nn_state["predictor"]
+
+
+# Проверка работы сервиса
 @app.get("/")
 def health():
     return {"status": "ok"}
 
 
-# Принимает данные клиента, возвращает класс и вероятность дефолта
+# v1 HistGradientBoosting (первый проект)
 @app.post("/predict", response_model=Prediction)
 def predict(client: Client):
     model, threshold = load_model()
@@ -38,4 +55,16 @@ def predict(client: Client):
         default_class=int(proba >= threshold),
         default_probability=round(proba, 4),
         threshold=threshold,
+    )
+
+
+# v2 нейросеть (ONNX на CPU или PyTorch на GPU)
+@app.post("/v2/predict", response_model=Prediction)
+def predict_v2(client: Client):
+    predictor = load_nn()
+    proba = float(predictor.predict_proba(pd.DataFrame([client.model_dump()]))[0])
+    return Prediction(
+        default_class=int(proba >= predictor.threshold),
+        default_probability=round(proba, 4),
+        threshold=predictor.threshold,
     )
