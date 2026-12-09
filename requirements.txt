@@ -1,6 +1,7 @@
-pandas>=2.0
-numpy>=1.24
-scikit-learn>=1.3
+# Версии scikit-learn, pandas и numpy как в Colab: модели сохранены именно ими
+pandas==2.2.3
+numpy==2.4.6
+scikit-learn==1.6.1
 matplotlib>=3.7
 seaborn>=0.12
 xlrd>=2.0
