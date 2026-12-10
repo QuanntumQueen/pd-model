@@ -1,0 +1,32 @@
+Terraform v1.17.3
+
+== fmt -check -recursive
+OK
+
+== modules/vpc: init -backend=false, validate
+Success! The configuration is valid.
+
+
+== modules/kubernetes: init -backend=false, validate
+Success! The configuration is valid.
+
+
+== modules/storage: init -backend=false, validate
+Success! The configuration is valid.
+
+
+== modules/monitoring: init -backend=false, validate
+Success! The configuration is valid.
+
+
+== bootstrap: init -backend=false, validate
+Success! The configuration is valid.
+
+
+== environments/staging: init -backend=false, validate
+Success! The configuration is valid.
+
+
+== environments/production: init -backend=false, validate
+Success! The configuration is valid.
+

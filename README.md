@@ -41,6 +41,7 @@ scripts/                        сборка и запуск Docker
 dvc.yaml                        конвейер prepare -> validate -> train -> monitor
 Dockerfile                      образ сервиса
 .github/workflows/ci.yml        проверки на GitHub Actions
+infra/terraform/                облачная инфраструктура (Terraform, Yandex Cloud)
 ```
 
 ## Данные и признаки
@@ -194,3 +195,17 @@ python -m src.monitoring.psi
 На test дрейфа нет. На искусственном дрейфе PSI отмечает изменённые признаки, признаки, которые из них
 считаются (N_DELAYS, UTIL), и прогноз модели. Остальные признаки остаются стабильными.
 Полный отчёт в `reports/psi_report.csv`.
+
+## Облачная инфраструктура (Terraform)
+
+В `infra/terraform/` описана инфраструктура в Yandex Cloud: сеть, кластер Kubernetes с узлами
+CPU и GPU, бакеты и логи. Есть два окружения, staging и production.
+
+В облаке конфигурация не запускалась, код проверен через
+`terraform validate`:
+
+```
+bash scripts/tf_check.sh
+```
+
+Подробнее: [infra/terraform/README.md](infra/terraform/README.md).
