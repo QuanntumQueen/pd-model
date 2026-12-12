@@ -1,5 +1,4 @@
-# Build and run the PD-model API in Docker (Windows PowerShell)
-docker build -t pd-model .
-docker rm -f pd-model 2>$null
-docker run -d --name pd-model -p 8000:8000 pd-model
-Write-Host "API is running: http://localhost:8000/docs"
+# Запуск frontend и backend через Docker Compose (Windows PowerShell)
+# Образы должны быть собраны, см. deployment/README.md
+docker compose -f deployment/docker/compose.yaml up -d
+Write-Host "Form: http://localhost:8080"

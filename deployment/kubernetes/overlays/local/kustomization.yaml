@@ -1,0 +1,21 @@
+# Локальный кластер minikube: kubectl apply -k deployment/kubernetes/overlays/local
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: pd-model
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+images:
+  - name: pd-model-backend
+    newTag: "1.0"
+  - name: pd-model-frontend
+    newTag: "2.0"
+
+# Ключи берутся из storage.env, файл в git не попадает (образец storage.env.example)
+secretGenerator:
+  - name: storage-credentials
+    envs:
+      - storage.env

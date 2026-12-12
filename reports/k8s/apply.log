@@ -1,0 +1,17 @@
+namespace/pd-model created
+configmap/backend-config created
+configmap/frontend-config created
+secret/storage-credentials-5fdm2fcmbg created
+service/backend created
+service/frontend created
+deployment.apps/backend created
+deployment.apps/frontend created
+poddisruptionbudget.policy/backend created
+poddisruptionbudget.policy/frontend created
+horizontalpodautoscaler.autoscaling/backend created
+horizontalpodautoscaler.autoscaling/frontend created
+ingress.networking.k8s.io/api created
+ingress.networking.k8s.io/web created
+networkpolicy.networking.k8s.io/backend created
+networkpolicy.networking.k8s.io/default-deny-ingress created
+networkpolicy.networking.k8s.io/frontend created

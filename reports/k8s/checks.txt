@@ -1,0 +1,27 @@
+== Ingress: форма и API
+200
+{
+    "status":  "ok"
+}
+{
+    "default_class":  1,
+    "default_probability":  0.5619,
+    "threshold":  0.22
+}
+{
+    "default_class":  1,
+    "default_probability":  0.6579,
+    "threshold":  0.28
+}
+== NetworkPolicy: frontend -> backend (разрешено)
+{"status":"ok"}
+== NetworkPolicy: чужой под -> backend (запрещено, ждём timeout)
+
+If you don't see a command prompt, try pressing enter.
+wget: download timed out
+pod "np-test" deleted from pd-model namespace
+pod pd-model/np-test terminated (Error)
+== HPA
+NAME       REFERENCE             TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+backend    Deployment/backend    cpu: 1%/70%   2         6         2          7m21s
+frontend   Deployment/frontend   cpu: 2%/70%   2         4         2          7m21s

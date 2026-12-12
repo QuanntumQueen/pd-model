@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  NN_BACKEND: onnx
+  NN_MODEL_FILE: nn_model.onnx
+  # Object Storage для отчётов о дрейфе (этап 6)
+  AWS_ENDPOINT_URL: http://host.minikube.internal:9000
+  DRIFT_BUCKET: pd-model-drift
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+data:
+  BACKEND_URL: http://backend:8000

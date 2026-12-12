@@ -37,9 +37,9 @@ src/models/                     Pipeline, метрики, обучение с ML
 src/api/                        REST API на FastAPI
 src/monitoring/                 мониторинг дрейфа (PSI)
 tests/                          тесты pytest
-scripts/                        сборка и запуск Docker
+scripts/                        запуск Docker, проверки Terraform, нагрузка для HPA
 dvc.yaml                        конвейер prepare -> validate -> train -> monitor
-Dockerfile                      образ сервиса
+deployment/                     Docker-образы, Compose, манифесты Kubernetes
 .github/workflows/ci.yml        проверки на GitHub Actions
 infra/terraform/                облачная инфраструктура (Terraform, Yandex Cloud)
 ```
@@ -131,24 +131,13 @@ python -m pytest -v
 Сервис на FastAPI: `POST /predict` принимает данные клиента и возвращает класс и вероятность дефолта.
 Входные данные проверяются: недопустимые значения (например, SEX=3) и пропущенные поля отклоняются с кодом 422.
 
-Нужен установленный и запущенный Docker.
+Сервис и веб-форма запускаются через Docker Compose. Образы нужно один раз собрать,
+как описано в [deployment/README.md](deployment/README.md).
 
-Linux / Mac:
-```
-git clone https://github.com/QuanntumQueen/pd-model.git
-cd pd-model
-bash scripts/docker_run.sh
-```
+Linux / Mac: `bash scripts/docker_run.sh`, Windows: `powershell -ExecutionPolicy Bypass -File scripts\docker_run.ps1`.
 
-Windows (PowerShell):
-```
-git clone https://github.com/QuanntumQueen/pd-model.git
-cd pd-model
-powershell -ExecutionPolicy Bypass -File scripts\docker_run.ps1
-```
-
-Документация и форма для запросов: http://localhost:8000/docs (POST /predict -> Try it out -> Execute).
-Остановить сервис: `docker stop pd-model`.
+Форма: http://localhost:8080. Документация API: http://localhost:8000/docs (POST /predict -> Try it out -> Execute).
+Остановить: `docker compose -f deployment/docker/compose.yaml down`.
 
 Без Docker сервис запускается из корня проекта командой `uvicorn src.api.app:app --port 8000`.
 
@@ -167,8 +156,7 @@ powershell -ExecutionPolicy Bypass -File scripts\docker_run.ps1
 
 Возможные проблемы:
 - `Cannot connect to the Docker daemon`: Docker не запущен;
-- `port is already allocated`: порт 8000 занят, запустите `docker run -d --name pd-model -p 8001:8000 pd-model`
-  и откройте http://localhost:8001/docs;
+- `port is already allocated`: порт 8000 или 8080 занят, поменяйте левую часть `ports` в `deployment/docker/compose.yaml`;
 - на Windows «выполнение сценариев отключено»: запускайте скрипт через `powershell -ExecutionPolicy Bypass -File`, как выше.
 
 ## Мониторинг дрейфа (PSI)
@@ -209,3 +197,13 @@ bash scripts/tf_check.sh
 ```
 
 Подробнее: [infra/terraform/README.md](infra/terraform/README.md).
+
+## Docker и Kubernetes
+
+Backend и frontend собраны в отдельные многостадийные образы. Образ backend при сборке сам скачивает
+эталонные данные через DVC из S3-хранилища (локально MinIO). Frontend сначала был на Streamlit (826 МБ),
+после переписывания на nginx стал 90 МБ. Манифесты Kubernetes (Kustomize) проверены в minikube:
+rolling update без потерь запросов, автомасштабирование backend с 2 до 6 подов под нагрузкой,
+NetworkPolicy пропускает к backend только frontend и Ingress.
+
+Подробнее, с логами проверок и инструкцией по запуску: [deployment/README.md](deployment/README.md).

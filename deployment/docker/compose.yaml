@@ -1,0 +1,34 @@
+# Запуск из корня: docker compose -f deployment/docker/compose.yaml up -d
+# Для сборки backend нужны ключи MinIO в AWS_ACCESS_KEY_ID и AWS_SECRET_ACCESS_KEY
+name: pd-model
+
+services:
+  backend:
+    image: pd-model-backend:${BACKEND_TAG:-1.0}
+    build:
+      context: ../..
+      dockerfile: deployment/docker/backend.Dockerfile
+      secrets: [aws_key, aws_secret]
+      extra_hosts: ["host.docker.internal:host-gateway"]
+    # Документация API только для этого компьютера
+    ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+
+  frontend:
+    image: pd-model-frontend:${FRONTEND_TAG:-2.0}
+    build:
+      context: ../..
+      dockerfile: deployment/docker/frontend.Dockerfile
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports: ["8080:8080"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+secrets:
+  aws_key:
+    environment: AWS_ACCESS_KEY_ID
+  aws_secret:
+    environment: AWS_SECRET_ACCESS_KEY

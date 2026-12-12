@@ -1,9 +1,22 @@
+# Не нужно ни одному образу
 .git
-.dvc
+.github
+.dvc/cache
+.dvc/tmp
+.dvc/config.local
+.pytest_cache
+**/__pycache__
+**/*.pyc
+.ipynb_checkpoints
 data
 notebooks
 mlruns
 mlartifacts
 *.db
+infra
+tests
 reports/figures
-__pycache__
+reports/load
+models/nn_model.pt
+*.md
+deployment/kubernetes

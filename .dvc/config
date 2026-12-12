@@ -2,3 +2,6 @@
     remote = storage
 ['remote "storage"']
     url = /content/drive/MyDrive/dvc-storage
+['remote "minio"']
+    url = s3://pd-model-dvc
+    endpointurl = http://host.docker.internal:9000

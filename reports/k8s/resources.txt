@@ -1,0 +1,26 @@
+NAME                           READY   STATUS    RESTARTS   AGE
+pod/backend-65cdfd7c9b-d8b5w   1/1     Running   0          16s
+pod/backend-65cdfd7c9b-s8v9v   1/1     Running   0          16s
+pod/frontend-c59d789f4-59n45   1/1     Running   0          16s
+pod/frontend-c59d789f4-wqvp8   1/1     Running   0          16s
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/backend    ClusterIP   10.102.162.86   <none>        8000/TCP   17s
+service/frontend   ClusterIP   10.100.40.227   <none>        8080/TCP   17s
+
+NAME                            CLASS   HOSTS   ADDRESS   PORTS   AGE
+ingress.networking.k8s.io/api   nginx   *                 80      13s
+ingress.networking.k8s.io/web   nginx   *                 80      13s
+
+NAME                                           REFERENCE             TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/backend    Deployment/backend    cpu: <unknown>/70%   2         6         0          14s
+horizontalpodautoscaler.autoscaling/frontend   Deployment/frontend   cpu: <unknown>/70%   2         4         0          14s
+
+NAME                                  MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/backend    1               N/A               1                     16s
+poddisruptionbudget.policy/frontend   1               N/A               1                     15s
+
+NAME                                                   POD-SELECTOR                      AGE
+networkpolicy.networking.k8s.io/backend                app.kubernetes.io/name=backend    12s
+networkpolicy.networking.k8s.io/default-deny-ingress   <none>                            12s
+networkpolicy.networking.k8s.io/frontend               app.kubernetes.io/name=frontend   11s

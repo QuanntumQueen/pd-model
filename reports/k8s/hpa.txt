@@ -1,0 +1,24 @@
+== HPA под нагрузкой, снимок раз в 30 секунд
+--- 30 с
+backend   Deployment/backend   cpu: 1%/70%   2     6     2     50m
+--- 60 с
+backend   Deployment/backend   cpu: 1%/70%   2     6     2     50m
+--- 90 с
+backend   Deployment/backend   cpu: 235%/70%   2     6     6     51m
+--- 120 с
+backend   Deployment/backend   cpu: 235%/70%   2     6     6     51m
+--- 150 с
+backend   Deployment/backend   cpu: 139%/70%   2     6     6     52m
+--- 180 с
+backend   Deployment/backend   cpu: 139%/70%   2     6     6     52m
+--- 210 с
+backend   Deployment/backend   cpu: 65%/70%   2     6     6     53m
+--- 240 с
+backend   Deployment/backend   cpu: 65%/70%   2     6     6     53m
+NAME                       READY   STATUS    RESTARTS   AGE
+backend-77547f4878-25bkz   1/1     Running   0          2m50s
+backend-77547f4878-2894c   1/1     Running   0          2m50s
+backend-77547f4878-jsc75   1/1     Running   0          2m50s
+backend-77547f4878-mws5r   1/1     Running   0          2m50s
+backend-77547f4878-npsv8   1/1     Running   0          6m56s
+backend-77547f4878-qmlq2   1/1     Running   0          7m4s

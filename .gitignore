@@ -27,3 +27,6 @@ mlartifacts/
 
 # Секреты
 .env
+
+# Ключи для Kubernetes
+deployment/kubernetes/overlays/*/storage.env
