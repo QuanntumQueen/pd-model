@@ -1,0 +1,65 @@
+name: Blue-Green (Istio)
+
+# Запуск вручную: Actions → Blue-Green (Istio) → Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      green_tag:
+        description: Тег новой версии, пусто = текущий коммит
+        required: false
+        default: ""
+      simulate_failure:
+        description: Сломать green, чтобы проверить откат
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/quanntumqueen
+
+jobs:
+  blue-green:
+    name: Blue-Green (Istio)
+    runs-on: ubuntu-latest
+    env:
+      GREEN_TAG: ${{ inputs.green_tag || github.sha }}
+      SIMULATE: ${{ inputs.simulate_failure }}
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      - name: Кластер kind
+        uses: helm/kind-action@v1
+
+      - name: Istio
+        run: |
+          curl -sL https://istio.io/downloadIstio | sh -
+          ISTIO_DIR=$(ls -d istio-*/)
+          "$ISTIO_DIR/bin/istioctl" install --set profile=default -y
+          "$ISTIO_DIR/bin/istioctl" version
+          kubectl -n istio-system rollout status deployment/istio-ingressgateway --timeout=180s
+
+      # blue = stable из production, green = новая версия.
+      # При simulate_failure у green неверный файл модели: проверка должна её не пропустить
+      - name: Blue-Green
+        run: |
+          set -o pipefail
+          kubectl -n istio-system port-forward svc/istio-ingressgateway 8080:80 > /dev/null 2>&1 &
+          sleep 3
+          MODEL=nn_model.onnx
+          [ "$SIMULATE" = true ] && MODEL=missing.onnx
+          if bash scripts/blue_green.sh stable "$GREEN_TAG" "$MODEL" 2>&1 | tee blue-green.log; then
+            [ "$SIMULATE" != true ] || { echo "сломанная green не должна была пройти"; exit 1; }
+          else
+            [ "$SIMULATE" = true ] || exit 1
+            echo "сломанная green не получила трафик, blue продолжает работать" | tee -a blue-green.log
+          fi
+
+      - name: Сохранить лог
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blue-green-log
+          path: blue-green.log

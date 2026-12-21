@@ -1,0 +1,132 @@
+# Blue-Green для backend на Istio.
+# blue и green работают одновременно, VirtualService решает, какая версия получает трафик.
+# __BLUE__, __GREEN__, __ACTIVE__ и __GREEN_MODEL__ подставляет scripts/blue_green.sh
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-blue
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend, version: blue}
+  template:
+    metadata:
+      labels: {app: backend, version: blue}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: __BLUE__
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            httpGet: {path: /, port: 8000}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-green
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend, version: green}
+  template:
+    metadata:
+      labels: {app: backend, version: green}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: __GREEN__
+          env:
+            - {name: NN_MODEL_FILE, value: __GREEN_MODEL__}
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            httpGet: {path: /, port: 8000}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector: {app: backend}
+  ports:
+    - {name: http, port: 8000}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: backend
+spec:
+  host: backend
+  subsets:
+    - {name: blue, labels: {version: blue}}
+    - {name: green, labels: {version: green}}
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: backend
+spec:
+  selector: {istio: ingressgateway}
+  servers:
+    - port: {number: 80, name: http, protocol: HTTP}
+      hosts: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: backend
+spec:
+  hosts: ["*"]
+  gateways: [backend]
+  http:
+    # С заголовком x-version: green запрос идёт на green, так её проверяют до переключения
+    - match:
+        - uri: {prefix: /api/}
+          headers:
+            x-version: {exact: green}
+      rewrite: {uri: /}
+      route:
+        - destination: {host: backend, subset: green}
+    # Весь остальной трафик идёт на активную версию
+    - match:
+        - uri: {prefix: /api/}
+      rewrite: {uri: /}
+      route:
+        - destination: {host: backend, subset: __ACTIVE__}
