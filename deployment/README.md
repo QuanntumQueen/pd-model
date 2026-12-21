@@ -88,3 +88,22 @@ minikube tunnel
      --add-host host.docker.internal:host-gateway .
    docker build -f deployment/docker/frontend.Dockerfile -t pd-model-frontend:2.0 .
    ```
+
+## CI/CD (GitHub Actions)
+
+Workflow `.github/workflows/ci.yml` запускается на каждый push в main:
+
+1. Тесты: flake8, black, Great Expectations, pytest.
+2. Trivy проверяет Terraform, манифесты и Dockerfile.
+3. Сборка образов, smoke-тест, Trivy по образам, публикация в GHCR.
+4. Staging в кластере kind: smoke-тест и нагрузка Locust на 60 секунд.
+5. Production после ручного подтверждения: canary 20% и 50%, потом 100%.
+   Если проверка не прошла, версия откатывается на `stable`.
+
+Облака в CI нет, поэтому staging и production поднимаются в kind на время запуска.
+
+Trivy останавливает публикацию только при уязвимостях CRITICAL. Четыре CRITICAL в nginx
+вынесены в `.trivyignore`: они в модулях, которые не используются (почта, HTTP/2, HTTP/3).
+
+Нагрузка на staging: 768 запросов, 0 ошибок, p95 14 мс.
+Отчёты Locust: https://quanntumqueen.github.io/pd-model/

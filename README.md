@@ -40,7 +40,7 @@ tests/                          тесты pytest
 scripts/                        запуск Docker, проверки Terraform, нагрузка для HPA
 dvc.yaml                        конвейер prepare -> validate -> train -> monitor
 deployment/                     Docker-образы, Compose, манифесты Kubernetes
-.github/workflows/ci.yml        проверки на GitHub Actions
+.github/workflows/ci.yml        CI/CD на GitHub Actions
 infra/terraform/                облачная инфраструктура (Terraform, Yandex Cloud)
 ```
 
@@ -207,3 +207,8 @@ rolling update без потерь запросов, автомасштабир�
 NetworkPolicy пропускает к backend только frontend и Ingress.
 
 Подробнее, с логами проверок и инструкцией по запуску: [deployment/README.md](deployment/README.md).
+
+## CI/CD
+
+Тесты, сборка, проверка Trivy, деплой в staging и production с canary.
+Подробнее: [deployment/README.md](deployment/README.md#cicd-github-actions).
