@@ -125,7 +125,8 @@ jobs:
         run: |
           trivy() {
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY" image --ignore-unfixed "$@"
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" -v "$PWD/.trivyignore:/.trivyignore:ro" \
+              "$TRIVY" image --ignore-unfixed --ignorefile /.trivyignore "$@"
           }
           for img in backend frontend; do
             trivy --severity HIGH,CRITICAL --exit-code 0 "$REGISTRY/pd-model-$img:$TAG"
