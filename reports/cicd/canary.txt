@@ -1,0 +1,12 @@
+Деплой в production, шаг «Canary 20% и 50%», коммит c65e40c
+
+deployment.apps/backend-canary created
+service/backend-canary created
+ingress.networking.k8s.io/api-canary created
+networkpolicy.networking.k8s.io/backend-canary created
+deployment "backend-canary" successfully rolled out
+вес 20%: на canary 18 запросов из 100, ошибок 0
+ingress.networking.k8s.io/api-canary configured
+deployment "backend-canary" successfully rolled out
+вес 50%: на canary 42 запросов из 100, ошибок 0
+canary прошёл 20% и 50%, переводим весь трафик на новую версию

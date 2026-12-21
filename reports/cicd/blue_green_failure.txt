@@ -1,0 +1,11 @@
+Blue-Green (Istio), запуск со сломанной green (неверный файл модели), коммит 59e2b25
+
+NAME                            READY   STATUS    RESTARTS   AGE
+backend-blue-7c76d87497-v9hzf   2/2     Running   0          20s
+backend-green-c56847569-vsj29   2/2     Running   0          20s
+== 1. Весь трафик на blue (stable)
+blue 20, green 0, ошибок 0 из 20
+== 2. Проверка green (59e2b2593051816dde1f2b84908a23995c041e2d) по заголовку x-version: green
+blue 0, green 20, ошибок 20 из 20
+green не прошла проверку, трафик остаётся на blue
+сломанная green не получила трафик, blue продолжает работать

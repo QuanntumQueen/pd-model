@@ -1,0 +1,15 @@
+Blue-Green (Istio), обычный запуск, коммит 59e2b25
+
+NAME                            READY   STATUS    RESTARTS   AGE
+backend-blue-7c76d87497-5plvl   2/2     Running   0          26s
+backend-green-b4d8b9445-rfjkq   2/2     Running   0          26s
+== 1. Весь трафик на blue (stable)
+blue 20, green 0, ошибок 0 из 20
+== 2. Проверка green (59e2b2593051816dde1f2b84908a23995c041e2d) по заголовку x-version: green
+blue 0, green 20, ошибок 0 из 20
+== 3. Переключение всего трафика на green
+deployment.apps/backend-blue unchanged
+deployment.apps/backend-green unchanged
+virtualservice.networking.istio.io/backend configured
+blue 0, green 20, ошибок 0 из 20
+Готово: трафик на green, blue оставлена для быстрого отката

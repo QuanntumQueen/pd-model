@@ -107,3 +107,23 @@ Trivy останавливает публикацию только при уяз
 
 Нагрузка на staging: 768 запросов, 0 ошибок, p95 14 мс.
 Отчёты Locust: https://quanntumqueen.github.io/pd-model/
+
+### Результаты canary и Blue-Green
+
+Canary в production (`scripts/canary.sh`, ingress-nginx):
+
+| Вес canary | Попало на новую версию | Ошибок |
+|---|---|---|
+| 20% | 18 из 100 | 0 |
+| 50% | 42 из 100 | 0 |
+
+Blue-Green на Istio: отдельный workflow `blue-green.yml`, запускается кнопкой в Actions.
+blue — версия `stable`, green — новая. Green проверяется по заголовку `x-version: green`,
+потом VirtualService переключает на неё весь трафик.
+
+| Запуск | До переключения | Проверка green | После переключения |
+|---|---|---|---|
+| обычный | 20 на blue | 20 на green, 0 ошибок | 20 на green, 0 ошибок |
+| green сломана | 20 на blue | 20 ошибок из 20 | переключения нет, трафик на blue |
+
+Логи: `reports/cicd/`.

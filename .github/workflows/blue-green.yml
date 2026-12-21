@@ -54,6 +54,8 @@ jobs:
             [ "$SIMULATE" != true ] || { echo "сломанная green не должна была пройти"; exit 1; }
           else
             [ "$SIMULATE" = true ] || exit 1
+            # Провал должен быть именно из-за проверки green, а не из-за другой ошибки
+            grep -q "green не прошла проверку" blue-green.log
             echo "сломанная green не получила трафик, blue продолжает работать" | tee -a blue-green.log
           fi
 
