@@ -120,11 +120,16 @@ jobs:
           docker run -d --name frontend --network pd-net -p 8080:8080 "$REGISTRY/pd-model-frontend:$TAG"
           bash scripts/smoke_test.sh http://localhost:8080
 
+      # Отчёт по HIGH и CRITICAL, публикацию останавливают только CRITICAL
       - name: Trivy image
         run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY" image --ignore-unfixed "$@"
+          }
           for img in backend frontend; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
-              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "$REGISTRY/pd-model-$img:$TAG"
+            trivy --severity HIGH,CRITICAL --exit-code 0 "$REGISTRY/pd-model-$img:$TAG"
+            trivy --severity CRITICAL --exit-code 1 --skip-db-update --quiet "$REGISTRY/pd-model-$img:$TAG"
           done
 
       - name: Опубликовать в GHCR
