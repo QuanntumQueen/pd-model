@@ -60,7 +60,7 @@ jobs:
       - name: Trivy config
         run: >
           docker run --rm -v "$PWD:/src" "$TRIVY" config
-          --severity HIGH,CRITICAL --exit-code 0 /src
+          --severity HIGH,CRITICAL --exit-code 1 /src
 
   build:
     name: Сборка образов
@@ -101,12 +101,16 @@ jobs:
           dvc remote modify --local minio endpointurl http://localhost:9000
           dvc push -r minio data/processed/train.csv
 
+      # Метка привязывает пакет GHCR к репозиторию, без неё GITHUB_TOKEN может получить denied
       - name: Собрать образы
         run: |
+          LABEL="org.opencontainers.image.source=https://github.com/${{ github.repository }}"
           docker build -f deployment/docker/backend.Dockerfile -t "$REGISTRY/pd-model-backend:$TAG" \
+            --label "$LABEL" --provenance=false \
             --secret id=aws_key,env=AWS_ACCESS_KEY_ID --secret id=aws_secret,env=AWS_SECRET_ACCESS_KEY \
             --add-host host.docker.internal:host-gateway .
-          docker build -f deployment/docker/frontend.Dockerfile -t "$REGISTRY/pd-model-frontend:$TAG" .
+          docker build -f deployment/docker/frontend.Dockerfile -t "$REGISTRY/pd-model-frontend:$TAG" \
+            --label "$LABEL" --provenance=false .
           docker images "$REGISTRY/*"
 
       - name: Smoke-тест образов

@@ -11,6 +11,8 @@ FROM nginxinc/nginx-unprivileged:stable-alpine
 ENV BACKEND_URL=http://backend:8000
 COPY --from=build /site/ /usr/share/nginx/html/
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
+# Пользователь nginx из базового образа, не root
+USER 101
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
-     CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+    CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
