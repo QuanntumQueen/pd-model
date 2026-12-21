@@ -139,3 +139,93 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker push "$REGISTRY/pd-model-backend:$TAG"
           docker push "$REGISTRY/pd-model-frontend:$TAG"
+
+  deploy-staging:
+    name: Деплой в staging
+    needs: [build, security]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      TAG: ${{ github.sha }}
+      OVERLAY: deployment/kubernetes/overlays/staging
+      NS: pd-model-staging
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      # Временный кластер Kubernetes внутри раннера
+      - name: Кластер kind
+        uses: helm/kind-action@v1
+        with:
+          config: deployment/kind/kind-config.yaml
+
+      - name: Ingress-контроллер
+        run: |
+          kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
+          kubectl -n ingress-nginx wait --for=condition=ready pod \
+            -l app.kubernetes.io/component=controller --timeout=180s
+
+      # Сначала ставим версию stable, чтобы было куда откатываться
+      - name: Текущая версия (stable)
+        id: stable
+        run: |
+          if docker manifest inspect "$REGISTRY/pd-model-backend:stable" > /dev/null 2>&1; then
+            bash scripts/k8s_deploy.sh "$OVERLAY" stable
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stable ещё нет, это первый деплой"
+          fi
+
+      - name: Новая версия
+        run: bash scripts/k8s_deploy.sh "$OVERLAY" "$TAG"
+
+      - name: Smoke-тест
+        run: bash scripts/smoke_test.sh http://localhost
+
+      - name: Нагрузочный тест (Locust)
+        run: |
+          pip install locust
+          mkdir -p "reports/${{ github.run_id }}"
+          locust -f tests/load/locust_staging.py --headless -u 10 -r 2 -t 60s --host http://localhost \
+            --html "reports/${{ github.run_id }}/index.html" --csv "reports/${{ github.run_id }}/stats" --only-summary
+
+      - name: Сохранить отчёт Locust
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: reports
+
+      # Новая версия не прошла проверки: возвращаем stable
+      - name: Откат
+        if: failure() && steps.stable.outputs.found == 'true'
+        run: |
+          kubectl -n "$NS" rollout undo deployment/backend
+          kubectl -n "$NS" rollout undo deployment/frontend
+          kubectl -n "$NS" rollout status deployment/backend --timeout=300s
+          bash scripts/smoke_test.sh http://localhost
+          echo "staging вернулся на stable"
+
+  # Отчёт Locust на GitHub Pages, как в лекции 7-8
+  monitor:
+    name: Отчёт о нагрузке
+    needs: deploy-staging
+    if: always() && needs.deploy-staging.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Скачать отчёт
+        uses: actions/download-artifact@v4
+        with:
+          name: reports
+          path: reports
+
+      - name: Опубликовать на GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          keep_files: true
+          publish_dir: reports
+          publish_branch: gh-pages
