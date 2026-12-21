@@ -93,6 +93,8 @@ jobs:
           curl -sSfL -o /tmp/uci.zip "https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip"
           mkdir -p data/raw
           unzip -o /tmp/uci.zip -d data/raw
+          # В архиве у xls стоит флаг исполняемого файла, DVC его тоже записывает
+          chmod -x data/raw/*.xls
           dvc repro prepare
           # train.csv должен совпасть с dvc.lock
           git diff --exit-code dvc.lock
