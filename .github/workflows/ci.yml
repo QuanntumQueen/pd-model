@@ -186,16 +186,16 @@ jobs:
       - name: Нагрузочный тест (Locust)
         run: |
           pip install locust
-          mkdir -p "reports/${{ github.run_id }}"
+          mkdir -p "locust/${{ github.run_id }}"
           locust -f tests/load/locust_staging.py --headless -u 10 -r 2 -t 60s --host http://localhost \
-            --html "reports/${{ github.run_id }}/index.html" --csv "reports/${{ github.run_id }}/stats" --only-summary
+            --html "locust/${{ github.run_id }}/index.html" --csv "locust/${{ github.run_id }}/stats" --only-summary
 
       - name: Сохранить отчёт Locust
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: reports
-          path: reports
+          name: locust
+          path: locust
 
       # Новая версия не прошла проверки: возвращаем stable
       - name: Откат
@@ -219,13 +219,84 @@ jobs:
       - name: Скачать отчёт
         uses: actions/download-artifact@v4
         with:
-          name: reports
-          path: reports
+          name: locust
+          path: locust
+
+      # Главная страница сайта сразу открывает последний отчёт
+      - name: Главная страница
+        run: |
+          RUN=${{ github.run_id }}
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=%s/">\n<a href="%s/">Последний отчёт Locust</a>\n' "$RUN" "$RUN" > locust/index.html
 
       - name: Опубликовать на GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           keep_files: true
-          publish_dir: reports
+          publish_dir: locust
           publish_branch: gh-pages
+
+  deploy-production:
+    name: Деплой в production (canary)
+    needs: deploy-staging
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # Ждёт ручного подтверждения в окружении production
+    environment: production
+    env:
+      TAG: ${{ github.sha }}
+      OVERLAY: deployment/kubernetes/overlays/production
+      NS: pd-model-prod
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      - name: Кластер kind
+        uses: helm/kind-action@v1
+        with:
+          config: deployment/kind/kind-config.yaml
+
+      - name: Ingress-контроллер
+        run: |
+          kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
+          kubectl -n ingress-nginx wait --for=condition=ready pod \
+            -l app.kubernetes.io/component=controller --timeout=180s
+
+      - name: Текущая версия (stable)
+        id: stable
+        run: |
+          if docker manifest inspect "$REGISTRY/pd-model-backend:stable" > /dev/null 2>&1; then
+            bash scripts/k8s_deploy.sh "$OVERLAY" stable
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stable ещё нет, первый релиз пойдёт без canary"
+          fi
+
+      - name: Canary 20% и 50%
+        if: steps.stable.outputs.found == 'true'
+        run: bash scripts/canary.sh "$TAG"
+
+      # Весь трафик на новую версию, canary больше не нужен
+      - name: Новая версия на 100%
+        run: |
+          bash scripts/k8s_deploy.sh "$OVERLAY" "$TAG"
+          kubectl -n "$NS" delete deployment/backend-canary service/backend-canary ingress/api-canary \
+            networkpolicy/backend-canary --ignore-not-found
+          bash scripts/smoke_test.sh http://localhost
+
+      - name: Отметить версию как stable
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for img in backend frontend; do
+            docker buildx imagetools create -t "$REGISTRY/pd-model-$img:stable" "$REGISTRY/pd-model-$img:$TAG"
+          done
+
+      # Canary или новая версия не прошли проверки: весь трафик обратно на stable
+      - name: Откат
+        if: failure() && steps.stable.outputs.found == 'true'
+        run: |
+          kubectl -n "$NS" delete deployment/backend-canary service/backend-canary ingress/api-canary \
+            networkpolicy/backend-canary --ignore-not-found
+          bash scripts/k8s_deploy.sh "$OVERLAY" stable
+          bash scripts/smoke_test.sh http://localhost
+          echo "production вернулся на stable"
