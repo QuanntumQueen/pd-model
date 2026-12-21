@@ -1,0 +1,21 @@
+#!/bin/bash
+# Smoke-тест: форма открывается, backend отвечает через /api/
+# Запуск: bash scripts/smoke_test.sh http://localhost:8080
+set -eu
+URL=${1:-http://localhost:8080}
+BODY='{"LIMIT_BAL":50000,"SEX":2,"EDUCATION":2,"MARRIAGE":1,"AGE":35,"PAY_0":2,"PAY_2":2,"PAY_3":0,"PAY_4":0,"PAY_5":0,"PAY_6":0,"BILL_AMT1":46000,"BILL_AMT2":45000,"BILL_AMT3":44000,"BILL_AMT4":40000,"BILL_AMT5":38000,"BILL_AMT6":36000,"PAY_AMT1":0,"PAY_AMT2":1500,"PAY_AMT3":1500,"PAY_AMT4":1500,"PAY_AMT5":1500,"PAY_AMT6":1500}'
+
+# Ждать backend до 2 минут
+for i in $(seq 60); do
+  curl -sf "$URL/api/" > /dev/null && break
+  sleep 2
+done
+
+curl -sf -o /dev/null "$URL/"
+echo "форма: ok"
+for model in v2/predict predict; do
+  answer=$(curl -sf -X POST "$URL/api/$model" -H "Content-Type: application/json" -d "$BODY")
+  echo "$model: $answer"
+  echo "$answer" | grep -q '"default_probability"'
+done
+echo "smoke-тест пройден"

@@ -1,0 +1,53 @@
+# Production: kubectl apply -k deployment/kubernetes/overlays/production
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: pd-model-prod
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+labels:
+  - pairs:
+      environment: production
+    includeSelectors: false
+
+# Тег коммита подставляет CI
+images:
+  - name: pd-model-backend
+    newName: ghcr.io/quanntumqueen/pd-model-backend
+    newTag: latest
+  - name: pd-model-frontend
+    newName: ghcr.io/quanntumqueen/pd-model-frontend
+    newTag: latest
+
+replicas:
+  - name: backend
+    count: 3
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: backend
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 10
+  # При обслуживании узла - хотя бы 2 пода backend
+  - target:
+      kind: PodDisruptionBudget
+      name: backend
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 2
+
+# storage.env создаёт CI
+secretGenerator:
+  - name: storage-credentials
+    envs:
+      - storage.env

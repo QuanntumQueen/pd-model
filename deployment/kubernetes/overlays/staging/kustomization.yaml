@@ -1,0 +1,47 @@
+# Staging: kubectl apply -k deployment/kubernetes/overlays/staging
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: pd-model-staging
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+labels:
+  - pairs:
+      environment: staging
+    includeSelectors: false
+
+# Тег коммита подставляет CI
+images:
+  - name: pd-model-backend
+    newName: ghcr.io/quanntumqueen/pd-model-backend
+    newTag: latest
+  - name: pd-model-frontend
+    newName: ghcr.io/quanntumqueen/pd-model-frontend
+    newTag: latest
+
+# Тестовой среде  один под
+replicas:
+  - name: backend
+    count: 1
+  - name: frontend
+    count: 1
+
+patches:
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 3
+
+# storage.env создаёт CI
+secretGenerator:
+  - name: storage-credentials
+    envs:
+      - storage.env

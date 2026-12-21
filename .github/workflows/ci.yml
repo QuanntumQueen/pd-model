@@ -1,12 +1,26 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/quanntumqueen
+  # Версия зафиксирована: в марте 2026 trivy-action и Trivy 0.69.4+ были взломаны
+  TRIVY: aquasec/trivy:0.69.3
+  # Временный MinIO внутри CI, не настоящие ключи
+  AWS_ACCESS_KEY_ID: ci-minio
+  AWS_SECRET_ACCESS_KEY: ci-minio-secret
 
 jobs:
-  check:
+  test:
+    name: Тесты
     runs-on: ubuntu-latest
     steps:
       - name: Скачать код
@@ -34,3 +48,82 @@ jobs:
 
       - name: Тесты (pytest)
         run: python -m pytest -v
+
+  security:
+    name: Проверка конфигурации (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      # Terraform, манифесты Kubernetes и Dockerfile
+      - name: Trivy config
+        run: >
+          docker run --rm -v "$PWD:/src" "$TRIVY" config
+          --severity HIGH,CRITICAL --exit-code 0 /src
+
+  build:
+    name: Сборка образов
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.sha }}
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      - name: Установить Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Запустить MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER="$AWS_ACCESS_KEY_ID" -e MINIO_ROOT_PASSWORD="$AWS_SECRET_ACCESS_KEY" \
+            pgsty/minio server /data
+          for i in $(seq 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
+          docker exec minio mc alias set local http://localhost:9000 "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY"
+          docker exec minio mc mb local/pd-model-dvc
+
+      # Как в разделе «Сборка с нуля» deployment/README.md
+      - name: Данные в DVC
+        run: |
+          pip install pandas==2.2.3 numpy==2.4.6 scikit-learn==1.6.1 xlrd "dvc[s3]==3.67.1"
+          curl -sSfL -o /tmp/uci.zip "https://archive.ics.uci.edu/static/public/350/default+of+credit+card+clients.zip"
+          mkdir -p data/raw
+          unzip -o /tmp/uci.zip -d data/raw
+          dvc repro prepare
+          # train.csv должен совпасть с dvc.lock
+          git diff --exit-code dvc.lock
+          dvc remote modify --local minio endpointurl http://localhost:9000
+          dvc push -r minio data/processed/train.csv
+
+      - name: Собрать образы
+        run: |
+          docker build -f deployment/docker/backend.Dockerfile -t "$REGISTRY/pd-model-backend:$TAG" \
+            --secret id=aws_key,env=AWS_ACCESS_KEY_ID --secret id=aws_secret,env=AWS_SECRET_ACCESS_KEY \
+            --add-host host.docker.internal:host-gateway .
+          docker build -f deployment/docker/frontend.Dockerfile -t "$REGISTRY/pd-model-frontend:$TAG" .
+          docker images "$REGISTRY/*"
+
+      - name: Smoke-тест образов
+        run: |
+          docker network create pd-net
+          docker run -d --name backend --network pd-net "$REGISTRY/pd-model-backend:$TAG"
+          docker run -d --name frontend --network pd-net -p 8080:8080 "$REGISTRY/pd-model-frontend:$TAG"
+          bash scripts/smoke_test.sh http://localhost:8080
+
+      - name: Trivy image
+        run: |
+          for img in backend frontend; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 0 "$REGISTRY/pd-model-$img:$TAG"
+          done
+
+      - name: Опубликовать в GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$REGISTRY/pd-model-backend:$TAG"
+          docker push "$REGISTRY/pd-model-frontend:$TAG"
