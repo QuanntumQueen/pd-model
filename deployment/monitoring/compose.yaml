@@ -1,0 +1,118 @@
+# Сервис и мониторинг одной командой (из корня проекта):
+#   docker compose -f deployment/monitoring/compose.yaml up -d
+# Grafana http://localhost:3000, Prometheus :9090, Alertmanager :9093, письма алертов :8025
+# Образы сервиса берутся из GHCR, собирать локально не нужно
+name: pd-monitoring
+
+services:
+  backend:
+    image: ghcr.io/quanntumqueen/pd-model-backend:${TAG:-stable}
+    environment:
+      # missing.onnx ломает /v2/predict, так проверяются алерты (docs/runbook.md)
+      NN_MODEL_FILE: ${NN_MODEL_FILE:-nn_model.onnx}
+    ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+
+  frontend:
+    image: ghcr.io/quanntumqueen/pd-model-frontend:${TAG:-stable}
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["9093:9093"]
+    restart: unless-stopped
+
+  # Почтовый ящик для писем Alertmanager
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    ports: ["8025:8025"]
+    restart: unless-stopped
+
+  # Экспортеры инфраструктуры, как в лекции 10
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    restart: unless-stopped
+
+  # Docker Desktop хранит образы через containerd, и cAdvisor не может прочитать их слои.
+  # Поэтому контейнеры считаются как группы ресурсов /docker/<ID>, без имён
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    privileged: true
+    cgroup: host
+    command:
+      - --docker=unix:///dev/null
+      - --docker_only=false
+      - --raw_cgroup_prefix_whitelist=/docker/
+    devices: ["/dev/kmsg"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    restart: unless-stopped
+
+  # Логи: Alloy читает логи контейнеров и отправляет в Loki
+  loki:
+    image: grafana/loki:3.5.3
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - ./loki/rules:/etc/loki/rules:ro
+      - loki-data:/loki
+    ports: ["3100:3100"]
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.10.0
+    command: run /etc/alloy/config.alloy --server.http.listen-addr=0.0.0.0:12345
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/service.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus, loki]
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  loki-data:
+  grafana-data:

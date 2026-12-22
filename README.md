@@ -40,6 +40,8 @@ tests/                          тесты pytest
 scripts/                        запуск Docker, проверки Terraform, нагрузка для HPA
 dvc.yaml                        конвейер prepare -> validate -> train -> monitor
 deployment/                     Docker-образы, Compose, манифесты Kubernetes
+deployment/monitoring/          мониторинг: Prometheus, Grafana, Loki, алерты
+docs/runbook.md                 что делать при алертах
 .github/workflows/ci.yml        CI/CD на GitHub Actions
 infra/terraform/                облачная инфраструктура (Terraform, Yandex Cloud)
 ```
@@ -212,3 +214,49 @@ NetworkPolicy пропускает к backend только frontend и Ingress.
 
 Тесты, сборка, проверка Trivy, деплой в staging и production с canary, Blue-Green на Istio.
 Подробнее: [deployment/README.md](deployment/README.md#cicd-github-actions).
+
+## Мониторинг и алерты
+
+Всё лежит в `deployment/monitoring/` и запускается через Docker Compose:
+
+- Prometheus собирает метрики сервиса и сервера;
+- Loki собирает логи всех контейнеров;
+- Grafana показывает три дашборда: «Сервис и модель», «Инфраструктура», «Логи»;
+- Alertmanager отправляет письма об алертах, локально они приходят в Mailpit.
+
+Алертов 11: 9 по метрикам и 2 по логам. Что делать при каждом, написано в [docs/runbook.md](docs/runbook.md).
+
+Запуск:
+
+```
+docker compose -f deployment/monitoring/compose.yaml up -d
+powershell -File scripts/monitoring_load.ps1
+```
+
+Grafana: http://localhost:3000 (admin / admin), почта: http://localhost:8025.
+Проект нужно запускать с обычного диска, с Google Drive Docker не видит файлы настроек.
+
+Дашборды с данными можно открыть без запуска:
+[Сервис и модель](https://snapshots.raintank.io/dashboard/snapshot/bdAfv37d1oPZBhjLVoTxqVRuWosUMXzI),
+[Инфраструктура](https://snapshots.raintank.io/dashboard/snapshot/bHwzIvcfsL7Kg0WEKR4naJgD42Q6wqrr),
+[Логи](https://snapshots.raintank.io/dashboard/snapshot/LZtQuJyOmDq00SH6TIUEb0QU5bX2kLx1).
+
+Что проверено:
+- 3210 запросов за 3 минуты, ошибок нет, ответ около 25 мс;
+- модель v2 специально сломали: через 2–4 минуты пришли письма об ошибках.
+
+<details>
+<summary>Скриншоты</summary>
+
+![Сервис и модель](reports/monitoring/service_1.jpg)
+![Распределение PD](reports/monitoring/service_2.jpg)
+![Инфраструктура](reports/monitoring/infra_1.jpg)
+![Контейнеры](reports/monitoring/infra_2.jpg)
+![Логи](reports/monitoring/logs_1.jpg)
+![Ошибки в логах](reports/monitoring/logs_2.jpg)
+![Ошибки при проверке](reports/monitoring/alert_errors.jpg)
+![Alertmanager](reports/monitoring/alertmanager.jpg)
+![Письма](reports/monitoring/mailpit_list.jpg)
+![Письмо об ошибках](reports/monitoring/mailpit_mail.jpg)
+
+</details>

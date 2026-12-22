@@ -1,0 +1,29 @@
+# Alertmanager: письма уходят в Mailpit (локальный почтовый ящик, http://localhost:8025)
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: alertmanager@pd-model.local
+  smtp_require_tls: false
+
+route:
+  receiver: oncall
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Критичные приходят быстрее и чаще
+    - matchers: ['severity="critical"']
+      receiver: oncall
+      group_wait: 10s
+      repeat_interval: 1h
+
+receivers:
+  - name: oncall
+    email_configs:
+      - to: oncall@pd-model.local
+        send_resolved: true
+
+# Если backend недоступен, алерты о его ошибках и задержках не нужны
+inhibit_rules:
+  - source_matchers: ['alertname="TargetDown"', 'job="backend"']
+    target_matchers: ['alertname=~"HighErrorRate|SlowPredictions|BackendErrorLogs"']

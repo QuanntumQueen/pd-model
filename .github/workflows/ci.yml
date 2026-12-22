@@ -62,6 +62,40 @@ jobs:
           docker run --rm -v "$PWD:/src" "$TRIVY" config
           --severity HIGH,CRITICAL --exit-code 1 /src
 
+  monitoring:
+    name: Проверка мониторинга
+    runs-on: ubuntu-latest
+    env:
+      MON: deployment/monitoring
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      - name: Prometheus, конфиг и правила
+        run: |
+          docker run --rm -v "$PWD/$MON/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+            prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+
+      # Алерты проверяются на искусственных рядах метрик
+      - name: Тесты алертов
+        run: |
+          docker run --rm -v "$PWD/$MON/prometheus:/p:ro" -w /p --entrypoint promtool \
+            prom/prometheus:v3.5.0 test rules alerts_test.yml
+
+      - name: Alertmanager
+        run: |
+          docker run --rm -v "$PWD/$MON/alertmanager:/a:ro" --entrypoint amtool \
+            prom/alertmanager:v0.28.1 check-config /a/alertmanager.yml
+
+      - name: Loki и Alloy
+        run: |
+          docker run --rm -v "$PWD/$MON/loki/loki.yml:/etc/loki/loki.yml:ro" -v "$PWD/$MON/loki/rules:/etc/loki/rules:ro" \
+            grafana/loki:3.5.3 -config.file=/etc/loki/loki.yml -verify-config
+          docker run --rm -v "$PWD/$MON/alloy:/c:ro" grafana/alloy:v1.10.0 fmt /c/config.alloy > /dev/null
+
+      - name: Дашборды Grafana
+        run: for f in "$MON"/grafana/dashboards/*.json; do python3 -m json.tool "$f" > /dev/null && echo "ok $f"; done
+
   build:
     name: Сборка образов
     needs: test
@@ -142,7 +176,7 @@ jobs:
 
   deploy-staging:
     name: Деплой в staging
-    needs: [build, security]
+    needs: [build, security, monitoring]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: staging
@@ -192,7 +226,7 @@ jobs:
 
       - name: Сохранить отчёт Locust
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: locust
           path: locust
@@ -217,7 +251,7 @@ jobs:
       contents: write
     steps:
       - name: Скачать отчёт
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: locust
           path: locust

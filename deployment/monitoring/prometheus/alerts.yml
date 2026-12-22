@@ -1,0 +1,104 @@
+# Алерты по метрикам. Что делать при каждом: docs/runbook.md
+groups:
+  - name: availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} не отдаёт метрики"
+          runbook: "docs/runbook.md#targetdown"
+
+      - alert: ProbeFailed
+        expr: probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} не отвечает"
+          runbook: "docs/runbook.md#probefailed"
+
+  - name: service
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Ошибок 5xx {{ $value | humanizePercentage }}"
+          runbook: "docs/runbook.md#higherrorrate"
+
+      - alert: SlowPredictions
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, path) (rate(http_request_duration_seconds_bucket{path=~"/predict|/v2/predict"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 на {{ $labels.path }} {{ $value | humanizeDuration }}"
+          runbook: "docs/runbook.md#slowpredictions"
+
+  - name: model
+    rules:
+      # Средняя PD за 30 минут ушла от средней за 6 часов больше чем на 30%
+      - alert: PredictionShift
+        expr: |
+          abs(
+            (sum by (model) (rate(pd_probability_sum[30m])) / sum by (model) (rate(pd_probability_count[30m])))
+            / (sum by (model) (rate(pd_probability_sum[6h])) / sum by (model) (rate(pd_probability_count[6h])))
+            - 1
+          ) > 0.3
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Средняя PD модели {{ $labels.model }} сдвинулась на {{ $value | humanizePercentage }}"
+          runbook: "docs/runbook.md#predictionshift"
+
+      - alert: HighDefaultShare
+        expr: |
+          sum by (model) (rate(pd_predictions_total{default_class="1"}[30m]))
+            / sum by (model) (rate(pd_predictions_total[30m])) > 0.6
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Модель {{ $labels.model }} отклоняет {{ $value | humanizePercentage }} клиентов"
+          runbook: "docs/runbook.md#highdefaultshare"
+
+  - name: hardware
+    rules:
+      - alert: HighCpu
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU {{ $value | printf \"%.0f\" }}%"
+          runbook: "docs/runbook.md#highcpu"
+
+      - alert: HighMemory
+        expr: 100 - (node_memory_MemAvailable_bytes * 100 / node_memory_MemTotal_bytes) > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Память занята на {{ $value | printf \"%.0f\" }}%"
+          runbook: "docs/runbook.md#highmemory"
+
+      # Контейнер близко к лимиту памяти backend в Kubernetes (768 МБ)
+      - alert: ContainerMemoryHigh
+        expr: container_memory_working_set_bytes{id=~"/docker/[0-9a-f]{64}"} > 700 * 1024 * 1024
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Контейнер {{ $labels.id }} занял {{ $value | humanize1024 }}B"
+          runbook: "docs/runbook.md#containermemoryhigh"

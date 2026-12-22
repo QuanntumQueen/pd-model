@@ -1,0 +1,21 @@
+# Алерты по логам. Что делать: docs/runbook.md
+groups:
+  - name: logs
+    rules:
+      - alert: BackendErrorLogs
+        expr: sum(count_over_time({service="backend", level="ERROR"}[5m])) > 5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "В логах backend {{ $value }} ошибок за 5 минут"
+          runbook: "docs/runbook.md#backenderrorlogs"
+
+      - alert: BackendTracebacks
+        expr: sum(count_over_time({service="backend"} |= "Traceback" [10m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "В логах backend есть Traceback"
+          runbook: "docs/runbook.md#backendtracebacks"

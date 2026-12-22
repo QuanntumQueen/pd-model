@@ -1,0 +1,57 @@
+# Prometheus: метрики сервиса и инфраструктуры, как в лекции 10
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Метрики приложения: запросы, время ответа, предсказания
+  - job_name: backend
+    static_configs:
+      - targets: ["backend:8000"]
+
+  # Сервер: CPU, память, диск
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # Контейнеры: CPU и память каждого
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+
+  # Доступность снаружи: форма и API отвечают 200
+  - job_name: blackbox-http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://frontend:8080/healthz
+          - http://backend:8000/
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115

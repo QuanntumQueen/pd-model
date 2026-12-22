@@ -1,0 +1,8 @@
+# Дашборды загружаются из файлов при старте Grafana
+apiVersion: 1
+providers:
+  - name: pd-model
+    folder: PD-модель
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
