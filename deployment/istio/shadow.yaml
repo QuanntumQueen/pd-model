@@ -1,0 +1,126 @@
+# Shadow deployment для backend на Istio.
+# main отвечает пользователям, shadow получает копию каждого запроса, но её ответы никуда не идут.
+# __MAIN__, __SHADOW__ и __SHADOW_MODEL__ подставляет scripts/shadow.sh
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-main
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend, version: main}
+  template:
+    metadata:
+      labels: {app: backend, version: main}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: __MAIN__
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            httpGet: {path: /, port: 8000}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-shadow
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend, version: shadow}
+  template:
+    metadata:
+      labels: {app: backend, version: shadow}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: __SHADOW__
+          env:
+            - {name: NN_MODEL_FILE, value: __SHADOW_MODEL__}
+          ports:
+            - containerPort: 8000
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          readinessProbe:
+            httpGet: {path: /, port: 8000}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector: {app: backend}
+  ports:
+    - {name: http, port: 8000}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: backend
+spec:
+  host: backend
+  subsets:
+    - {name: main, labels: {version: main}}
+    - {name: shadow, labels: {version: shadow}}
+---
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: backend
+spec:
+  selector: {istio: ingressgateway}
+  servers:
+    - port: {number: 80, name: http, protocol: HTTP}
+      hosts: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: backend
+spec:
+  hosts: ["*"]
+  gateways: [backend]
+  http:
+    # Ответ всегда от main, копия запроса уходит в shadow
+    - match:
+        - uri: {prefix: /api/}
+      rewrite: {uri: /}
+      route:
+        - destination: {host: backend, subset: main}
+      mirror: {host: backend, subset: shadow}
+      mirrorPercentage: {value: 100.0}

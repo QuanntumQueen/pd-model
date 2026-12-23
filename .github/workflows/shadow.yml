@@ -1,0 +1,64 @@
+name: Shadow (Istio)
+
+# Запуск вручную: Actions → Shadow (Istio) → Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      shadow_tag:
+        description: Тег новой версии, пусто = текущий коммит
+        required: false
+        default: ""
+      broken_shadow:
+        description: Сломать shadow, чтобы проверить, что пользователи этого не заметят
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/quanntumqueen
+
+jobs:
+  shadow:
+    name: Shadow (Istio)
+    runs-on: ubuntu-latest
+    env:
+      SHADOW_TAG: ${{ inputs.shadow_tag || github.sha }}
+      BROKEN: ${{ inputs.broken_shadow }}
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      - name: Кластер kind
+        uses: helm/kind-action@v1
+
+      - name: Istio
+        run: |
+          curl -sL https://istio.io/downloadIstio | sh -
+          ISTIO_DIR=$(ls -d istio-*/)
+          "$ISTIO_DIR/bin/istioctl" install --set profile=default -y
+          kubectl -n istio-system rollout status deployment/istio-ingressgateway --timeout=180s
+
+      # main = stable из production, shadow = новая версия.
+      # При broken_shadow у shadow неверный файл модели: у неё будут ошибки, у пользователей нет
+      - name: Shadow
+        run: |
+          set -o pipefail
+          kubectl -n istio-system port-forward svc/istio-ingressgateway 8080:80 > /dev/null 2>&1 &
+          sleep 3
+          MODEL=nn_model.onnx
+          [ "$BROKEN" = true ] && MODEL=missing.onnx
+          bash scripts/shadow.sh stable "$SHADOW_TAG" "$MODEL" 2>&1 | tee shadow.log
+          if [ "$BROKEN" = true ]; then
+            grep -q "выкатывать её нельзя" shadow.log
+          else
+            grep -q "можно выкатывать" shadow.log
+          fi
+
+      - name: Сохранить лог
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: shadow-log
+          path: shadow.log
