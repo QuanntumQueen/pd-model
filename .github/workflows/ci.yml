@@ -75,6 +75,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/$MON/prometheus:/etc/prometheus:ro" --entrypoint promtool \
             prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm -i --entrypoint promtool prom/prometheus:v3.5.0 check metrics < "$MON/textfile/drift.prom"
 
       # Алерты проверяются на искусственных рядах метрик
       - name: Тесты алертов

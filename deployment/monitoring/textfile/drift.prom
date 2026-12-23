@@ -1,0 +1,38 @@
+# HELP pd_drift_share Доля столбцов с дрейфом
+# TYPE pd_drift_share gauge
+pd_drift_share{week="1"} 0.0
+pd_drift_share{week="2"} 0.22
+pd_drift_share{week="3"} 0.67
+pd_drift_share{week="4"} 0.0
+pd_drift_share{week="5"} 0.0
+pd_drift_share{week="6"} 0.11
+# HELP pd_drift_roc_auc ROC-AUC модели на партии
+# TYPE pd_drift_roc_auc gauge
+pd_drift_roc_auc{week="1",model="v1"} 0.755
+pd_drift_roc_auc{week="2",model="v1"} 0.782
+pd_drift_roc_auc{week="3",model="v1"} 0.741
+pd_drift_roc_auc{week="4",model="v1"} 0.725
+pd_drift_roc_auc{week="5",model="v1"} 0.71
+pd_drift_roc_auc{week="6",model="v1"} 0.804
+pd_drift_roc_auc{week="1",model="v2"} 0.752
+pd_drift_roc_auc{week="2",model="v2"} 0.777
+pd_drift_roc_auc{week="3",model="v2"} 0.731
+pd_drift_roc_auc{week="4",model="v2"} 0.713
+pd_drift_roc_auc{week="5",model="v2"} 0.681
+pd_drift_roc_auc{week="6",model="v2"} 0.802
+# HELP pd_drift_default_rate Доля дефолтов в партии
+# TYPE pd_drift_default_rate gauge
+pd_drift_default_rate{week="1"} 0.217
+pd_drift_default_rate{week="2"} 0.226
+pd_drift_default_rate{week="3"} 0.231
+pd_drift_default_rate{week="4"} 0.295
+pd_drift_default_rate{week="5"} 0.344
+pd_drift_default_rate{week="6"} 0.263
+# HELP pd_drift_retrain Нужно ли переобучение (1 да, 0 нет)
+# TYPE pd_drift_retrain gauge
+pd_drift_retrain{week="1"} 0
+pd_drift_retrain{week="2"} 0
+pd_drift_retrain{week="3"} 1
+pd_drift_retrain{week="4"} 1
+pd_drift_retrain{week="5"} 1
+pd_drift_retrain{week="6"} 0

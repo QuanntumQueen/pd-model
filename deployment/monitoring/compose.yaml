@@ -52,9 +52,12 @@ services:
     command:
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
+      # Итоги проверки дрейфа из src/monitoring/drift.py
+      - --collector.textfile.directory=/textfile
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
+      - ./textfile:/textfile:ro
     restart: unless-stopped
 
   # Docker Desktop хранит образы через containerd, и cAdvisor не может прочитать их слои.

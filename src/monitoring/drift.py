@@ -22,6 +22,8 @@ MODEL_PATH = ROOT / "models" / "model.pkl"
 REPORT_DIR = ROOT / "reports" / "drift"
 METRICS_PATH = ROOT / "reports" / "metrics.json"
 NN_METRICS_PATH = ROOT / "reports" / "nn_metrics.json"
+# Файл метрик для дашборда «Дрейф»: его читает node-exporter, а дальше Prometheus и Grafana
+PROM_PATH = ROOT / "deployment" / "monitoring" / "textfile" / "drift.prom"
 
 # Признаки, по которым смотрим дрейф, и прогноз модели
 COLUMNS = FEATURES + ["pd"]
@@ -133,6 +135,32 @@ def decide(drift_share, auc, base_auc):
     return bool(reasons), ", ".join(reasons) or "всё в норме"
 
 
+# Итоги по неделям в формате Prometheus: каждая метрика одним блоком, как требует node-exporter
+def write_metrics(summary, path=PROM_PATH):
+    rows = summary.to_dict("records")
+    metrics = [
+        ("pd_drift_share", "Доля столбцов с дрейфом", "дрейф, доля столбцов", None),
+        ("pd_drift_roc_auc", "ROC-AUC модели на партии", "ROC-AUC v1", "v1"),
+        ("pd_drift_roc_auc", None, "ROC-AUC v2", "v2"),
+        ("pd_drift_default_rate", "Доля дефолтов в партии", "доля дефолтов", None),
+        ("pd_drift_retrain", "Нужно ли переобучение (1 да, 0 нет)", "переобучение", None),
+    ]
+    lines = []
+    for name, help_text, column, model in metrics:
+        if help_text:
+            lines += [f"# HELP {name} {help_text}", f"# TYPE {name} gauge"]
+        for week, row in enumerate(rows, start=1):
+            value = row[column]
+            if column == "переобучение":
+                value = int(value == "да")
+            if value is None or pd.isna(value):
+                continue
+            labels = f'week="{week}"' + (f',model="{model}"' if model else "")
+            lines.append(f"{name}{{{labels}}} {value}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def load_nn():
     try:
         from src.api.onnx_predictor import OnnxPredictor
@@ -186,6 +214,7 @@ def main():
 
     summary = pd.DataFrame(rows)
     summary.to_csv(REPORT_DIR / "summary.csv", index=False)
+    write_metrics(summary)
     print(summary.to_string(index=False))
 
     # График: ROC-AUC по неделям и порог переобучения
