@@ -212,7 +212,7 @@ NetworkPolicy пропускает к backend только frontend и Ingress.
 
 ## CI/CD
 
-Тесты, сборка, проверка Trivy, деплой в staging и production с canary, Blue-Green на Istio.
+Тесты, сборка, проверка Trivy, деплой в staging и production с canary, Blue-Green и shadow на Istio.
 Подробнее: [deployment/README.md](deployment/README.md#cicd-github-actions).
 
 ## Мониторинг и алерты

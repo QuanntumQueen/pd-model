@@ -16,10 +16,12 @@ done
 echo "форма: HTTP $(code "$URL/"), api: HTTP $(code "$URL/api/")"
 [ "$(code "$URL/")" = 200 ] && [ "$(code "$URL/api/")" = 200 ]
 
-# Несколько попыток: сразу после удаления canary Ingress ещё пару секунд может вести на старый под
+# Несколько попыток в течение минуты: после удаления canary Ingress не сразу перестраивается.
+# При неудаче печатаем код и ответ, чтобы по логу было видно причину
 for model in v2/predict predict; do
-  for _ in $(seq 10); do
-    answer=$(curl -sf -X POST "$URL/api/$model" -H "Content-Type: application/json" -d "$BODY" || true)
+  for _ in $(seq 30); do
+    answer=$(curl -s -w ' HTTP %{http_code}' -X POST "$URL/api/$model" \
+      -H "Content-Type: application/json" -d "$BODY" || true)
     echo "$answer" | grep -q '"default_probability"' && break
     sleep 2
   done

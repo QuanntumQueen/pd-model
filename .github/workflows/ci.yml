@@ -326,6 +326,12 @@ jobs:
             docker buildx imagetools create -t "$REGISTRY/pd-model-$img:stable" "$REGISTRY/pd-model-$img:$TAG"
           done
 
+      - name: Диагностика
+        if: failure()
+        run: |
+          kubectl -n "$NS" get pods,endpoints,ingress -o wide
+          kubectl -n ingress-nginx logs deployment/ingress-nginx-controller --tail=40
+
       # Canary или новая версия не прошли проверки: весь трафик обратно на stable
       - name: Откат
         if: failure() && steps.stable.outputs.found == 'true'

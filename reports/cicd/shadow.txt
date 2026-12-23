@@ -1,0 +1,11 @@
+Shadow (Istio), обычный запуск, коммит dc518d1
+
+NAME                              READY   STATUS    RESTARTS   AGE
+backend-main-66547bf5b4-ckw9f     2/2     Running   0          25s
+backend-shadow-6544555cf6-64dl5   2/2     Running   0          25s
+== 30 запросов: main (stable), копия в shadow (dc518d1e4d2115d37f1fa83101b2a0a63c3e0dd5, модель nn_model.onnx)
+пользователи: ошибок 0 из 30
+main обработала 30, ошибок 0
+shadow получила копий 30, ошибок 0
+ответы shadow совпали с main: 30 из 30, наибольшая разница PD 0.0000
+shadow работает без ошибок, её можно выкатывать через canary

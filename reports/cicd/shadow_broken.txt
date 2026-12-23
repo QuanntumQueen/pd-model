@@ -1,0 +1,11 @@
+Shadow (Istio), shadow без файла модели, коммит dc518d1
+
+NAME                             READY   STATUS    RESTARTS   AGE
+backend-main-66547bf5b4-7qxhc    2/2     Running   0          26s
+backend-shadow-69cb85f86-cs6jq   2/2     Running   0          26s
+== 30 запросов: main (stable), копия в shadow (dc518d1e4d2115d37f1fa83101b2a0a63c3e0dd5, модель missing.onnx)
+пользователи: ошибок 0 из 30
+main обработала 30, ошибок 0
+shadow получила копий 30, ошибок 30
+у shadow нет ни одного ответа для сравнения
+shadow отвечает с ошибками: выкатывать её нельзя, пользователи этого не заметили
