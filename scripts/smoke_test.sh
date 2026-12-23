@@ -9,15 +9,20 @@ code() { curl -s -o /dev/null -w "%{http_code}" "$1" || true; }
 
 # Ждать до 2 минут, пока ответят и форма, и API.
 # Маршруты Ingress включаются не одновременно,проверяем оба.
-for i in $(seq 60); do
+for _ in $(seq 60); do
   [ "$(code "$URL/")" = 200 ] && [ "$(code "$URL/api/")" = 200 ] && break
   sleep 2
 done
 echo "форма: HTTP $(code "$URL/"), api: HTTP $(code "$URL/api/")"
 [ "$(code "$URL/")" = 200 ] && [ "$(code "$URL/api/")" = 200 ]
 
+# Несколько попыток: сразу после удаления canary Ingress ещё пару секунд может вести на старый под
 for model in v2/predict predict; do
-  answer=$(curl -sf -X POST "$URL/api/$model" -H "Content-Type: application/json" -d "$BODY")
+  for _ in $(seq 10); do
+    answer=$(curl -sf -X POST "$URL/api/$model" -H "Content-Type: application/json" -d "$BODY" || true)
+    echo "$answer" | grep -q '"default_probability"' && break
+    sleep 2
+  done
   echo "$model: $answer"
   echo "$answer" | grep -q '"default_probability"'
 done
