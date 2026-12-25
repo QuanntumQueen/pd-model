@@ -51,7 +51,7 @@ flowchart LR
 |---|---|---|
 | Данные | `data/`, `dvc.yaml` | DVC хранит данные в S3 (локально MinIO) и пересобирает конвейер prepare -> validate -> train -> monitor |
 | Модели | `src/models/`, `models/` | v1: HistGradientBoosting в sklearn Pipeline, v2: нейросеть в ONNX. Эксперименты в MLflow |
-| API | `src/api/` | FastAPI: `/predict` (v1) и `/v2/predict` (v2), метрики на `/metrics`, логи в JSON |
+| API | `src/api/` | FastAPI: `/predict` (v1) и `/v2/predict` (v2), метрики на `/metrics`, логи в JSON, кэш ответов в Redis |
 | Образы | `deployment/docker/` | backend (данные для мониторинга берет из DVC при сборке) и frontend на nginx |
 | Kubernetes | `deployment/kubernetes/` | Kustomize: base и окружения local, staging, production. HPA, PDB, NetworkPolicy |
 | Облако | `infra/terraform/` | Yandex Cloud: сеть в трех зонах, кластер Kubernetes, узлы CPU и GPU, бакеты, логи |

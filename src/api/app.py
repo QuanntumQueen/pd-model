@@ -5,8 +5,9 @@ import os
 import joblib
 import pandas as pd
 from fastapi import FastAPI
+from src.api import cache
 from src.api.metrics import metrics_response, record_prediction, track_requests
-from src.api.onnx_predictor import OnnxPredictor
+from src.api.onnx_predictor import NN_MODEL_PATH, OnnxPredictor
 from src.api.schemas import Client, Prediction
 from src.config import ROOT
 
@@ -53,28 +54,45 @@ def metrics():
     return metrics_response()
 
 
+# Ответ из кэша, если он там есть, иначе считает модель и кладёт ответ в кэш
+def cached_predict(name, version, data, compute):
+    answer = cache.get(name, version, data)
+    if answer is None:
+        answer = compute()
+        cache.put(name, version, data, answer)
+    record_prediction(name, answer["default_probability"], answer["default_class"])
+    return Prediction(**answer)
+
+
 # v1 HistGradientBoosting (первый проект)
 @app.post("/predict", response_model=Prediction)
 def predict(client: Client):
     model, threshold = load_model()
-    X = pd.DataFrame([client.model_dump()])
-    proba = float(model.predict_proba(X)[0, 1])
-    record_prediction("v1", proba, int(proba >= threshold))
-    return Prediction(
-        default_class=int(proba >= threshold),
-        default_probability=round(proba, 4),
-        threshold=threshold,
-    )
+    data = client.model_dump()
+
+    def compute():
+        proba = float(model.predict_proba(pd.DataFrame([data]))[0, 1])
+        return {
+            "default_class": int(proba >= threshold),
+            "default_probability": round(proba, 4),
+            "threshold": threshold,
+        }
+
+    return cached_predict("v1", cache.model_version(MODEL_PATH), data, compute)
 
 
 # v2 нейросеть (ONNX на CPU или PyTorch на GPU)
 @app.post("/v2/predict", response_model=Prediction)
 def predict_v2(client: Client):
     predictor = load_nn()
-    proba = float(predictor.predict_proba(pd.DataFrame([client.model_dump()]))[0])
-    record_prediction("v2", proba, int(proba >= predictor.threshold))
-    return Prediction(
-        default_class=int(proba >= predictor.threshold),
-        default_probability=round(proba, 4),
-        threshold=predictor.threshold,
-    )
+    data = client.model_dump()
+
+    def compute():
+        proba = float(predictor.predict_proba(pd.DataFrame([data]))[0])
+        return {
+            "default_class": int(proba >= predictor.threshold),
+            "default_probability": round(proba, 4),
+            "threshold": predictor.threshold,
+        }
+
+    return cached_predict("v2", cache.model_version(NN_MODEL_PATH), data, compute)
