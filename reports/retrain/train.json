@@ -1,0 +1,11 @@
+{
+  "строк": 24571,
+  "из них новых": 599,
+  "параметры": {
+    "l2_regularization": 1.0,
+    "learning_rate": 0.1,
+    "max_leaf_nodes": 15
+  },
+  "порог": 0.27,
+  "mlflow_run": "ea4737d70eed42cbaec304b26b9934f7"
+}

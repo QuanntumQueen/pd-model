@@ -36,6 +36,8 @@ src/features/                   новые признаки
 src/models/                     Pipeline, метрики, обучение с MLflow
 src/api/                        REST API на FastAPI
 src/monitoring/                 дрейф (PSI, Evidently), A/B-тест моделей
+src/pipeline/                   шаги переобучения для Airflow
+dags/                           DAG Airflow
 tests/                          тесты pytest
 scripts/                        запуск Docker, проверки Terraform, нагрузка для HPA
 dvc.yaml                        конвейер prepare -> validate -> train -> monitor
@@ -315,3 +317,58 @@ A/B-тест v1 и v2 (`reports/ab_test.json`):
 python -m src.monitoring.drift
 python -m src.monitoring.ab_test
 ```
+
+## Переобучение в Airflow
+
+Модель переобучается сама, когда приходят новые клиенты. Это делают два DAG в `dags/retrain_pd_model.py`:
+
+- `pd_new_data` каждые 10 минут смотрит, появился ли файл с новыми клиентами;
+- если появился, запускается `pd_retrain`. Ещё он запускается раз в неделю по расписанию.
+
+Шаги `pd_retrain`:
+
+1. `check_drift` — нужно ли переобучать. Проверка та же, что в разделе про дрейф. Если не нужно, дальше ничего не делается.
+2. `retrain_model` — обучаем новую модель на старых данных и части новых, сохраняем её в MLflow.
+3. `validate_model` — проверяем новую модель: на новых клиентах она должна быть лучше старой, а на старых не хуже.
+4. `deploy_canary` — регистрируем модель в MLflow с меткой `canary`. Выкатка на 20%, 50% и 100% идёт через CI.
+
+В конце файл с клиентами уходит в архив, чтобы не обучаться на нём второй раз.
+
+Что получилось на клиентах из недели с concept drift:
+
+| Шаг | Результат |
+|---|---|
+| check_drift | ROC-AUC упал до 0.710, нужно переобучать |
+| retrain_model | 24 571 клиент, из них 599 новых |
+| validate_model | на новых 0.698 → 0.713, на старых 0.771 → 0.774, проверки пройдены |
+| deploy_canary | новая версия модели в MLflow с меткой canary |
+
+Новая модель стала лучше, но ненамного: новых клиентов пока мало. Если новых данных нет, DAG ничего не обучает.
+
+Запуск:
+
+```
+cd deployment/airflow
+docker compose up -d --build
+```
+
+Airflow откроется на http://localhost:8081. Чтобы проверить, добавьте новых клиентов:
+
+```
+docker compose exec airflow bash -c "cd /opt/project && /home/airflow/pd-venv/bin/python -m src.pipeline.retrain new-data --scenario concept"
+```
+
+Через минуту `pd_retrain` запустится сам. Итоги шагов лежат в `reports/retrain/`.
+
+<details>
+<summary>Скриншоты</summary>
+
+![Airflow работает](reports/airflow/airflow_home.jpg)
+![Два DAG](reports/airflow/airflow_dags.jpg)
+![Новых данных нет](reports/airflow/airflow_waiting.jpg)
+![Запуск без данных](reports/airflow/airflow_no_data.jpg)
+![Пришли данные, запуск pd_retrain](reports/airflow/airflow_new_data.jpg)
+![Переобучение](reports/airflow/airflow_retrain.jpg)
+![Проверка новой модели](reports/airflow/airflow_validate.jpg)
+
+</details>
