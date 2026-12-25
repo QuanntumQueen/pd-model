@@ -30,3 +30,6 @@ mlartifacts/
 
 # Ключи для Kubernetes
 deployment/kubernetes/overlays/*/storage.env
+
+# Новые клиенты для переобучения (этап 7)
+data/incoming/

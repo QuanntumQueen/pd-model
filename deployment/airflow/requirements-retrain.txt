@@ -1,0 +1,8 @@
+# Библиотеки для шагов переобучения внутри Airflow (отдельное окружение, чтобы не мешать самому Airflow)
+pandas==2.2.3
+numpy==2.4.6
+scikit-learn==1.6.1
+matplotlib>=3.7
+evidently==0.7.23
+mlflow>=3.0
+skops>=0.10

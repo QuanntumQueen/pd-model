@@ -97,6 +97,34 @@ jobs:
       - name: Дашборды Grafana
         run: for f in "$MON"/grafana/dashboards/*.json; do python3 -m json.tool "$f" > /dev/null && echo "ok $f"; done
 
+  airflow:
+    name: Проверка DAG Airflow
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачать код
+        uses: actions/checkout@v5
+
+      - name: Установить Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Установить Airflow
+        run: >
+          pip install "apache-airflow==3.3.2"
+          --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.12.txt
+
+      - name: Импорт DAG
+        env:
+          AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+        run: |
+          python -c "
+          from airflow.models.dagbag import DagBag
+          bag = DagBag('dags')
+          assert not bag.import_errors, bag.import_errors
+          print('DAG:', sorted(bag.dag_ids))
+          "
+
   build:
     name: Сборка образов
     needs: test
@@ -177,7 +205,7 @@ jobs:
 
   deploy-staging:
     name: Деплой в staging
-    needs: [build, security, monitoring]
+    needs: [build, security, monitoring, airflow]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: staging
