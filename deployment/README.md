@@ -7,8 +7,8 @@
 
 Backend собирается в три стадии: зависимости, данные из DVC, итоговый образ. При сборке DVC скачивает
 `train.csv` (эталон для мониторинга дрейфа) из S3-хранилища. Ключи передаются как BuildKit secret
-и в образе не остаются. Локально хранилище — MinIO, образ `pgsty/minio`: официальный `minio/minio`
-удалён с Docker Hub.
+и в образе не остаются. Локально хранилище MinIO, образ `pgsty/minio`: официальный `minio/minio`
+удален с Docker Hub.
 
 Frontend сначала был на Streamlit, но образ вышел больше backend из-за pandas и pyarrow.
 Форма переписана на HTML с nginx:
@@ -19,7 +19,7 @@ Frontend сначала был на Streamlit, но образ вышел бол
 | frontend на Streamlit | 826 МБ | 189 МБ |
 | frontend на nginx | 90 МБ | 25,6 МБ |
 
-Оба образа работают не от root и имеют HEALTHCHECK. В frontend проверка идёт на `127.0.0.1`,
+Оба образа работают не от root и имеют HEALTHCHECK. В frontend проверка идет на `127.0.0.1`,
 а не на `localhost`: в Alpine `localhost` сначала разрешается в IPv6, и контейнер считался нерабочим.
 
 ## Docker Compose
@@ -36,8 +36,8 @@ docker compose -f deployment/docker/compose.yaml up -d
 В них Deployment с rolling update, ConfigMap, Secret, Service, Ingress, HPA, PodDisruptionBudget и NetworkPolicy.
 
 Что добавлено сверх обязательного:
-- проверки готовности и живости, чтобы трафик не шёл в неготовый под;
-- пауза `preStop` 5 секунд: без неё при обновлении терялся 1 запрос из 60;
+- проверки готовности и живости, чтобы трафик не шел в неготовый под;
+- пауза `preStop` 5 секунд: без нее при обновлении терялся 1 запрос из 60;
 - NetworkPolicy через Calico: к backend можно только из frontend и Ingress;
 - `limit-rps` в Ingress, защита от слишком частых запросов;
 - `affinity`: backend предпочитает CPU-узлы из Terraform;
@@ -46,7 +46,7 @@ docker compose -f deployment/docker/compose.yaml up -d
 | Проверка | Результат |
 |---|---|
 | форма и API через Ingress | работают, PD 0,5619 (v2) и 0,6579 (v1) |
-| посторонний под → backend | заблокирован NetworkPolicy |
+| посторонний под -> backend | заблокирован NetworkPolicy |
 | rolling update под запросами | 60 из 60 успешных, откат работает |
 | HPA под нагрузкой | CPU 235%, backend с 2 до 6 подов |
 
@@ -106,7 +106,7 @@ Trivy останавливает публикацию только при уяз
 вынесены в `.trivyignore`: они в модулях, которые не используются (почта, HTTP/2, HTTP/3).
 
 Нагрузка на staging: 768 запросов, 0 ошибок, p95 14 мс.
-Отчёты Locust: https://quanntumqueen.github.io/pd-model/
+Отчеты Locust: https://quanntumqueen.github.io/pd-model/
 
 ### Результаты canary и Blue-Green
 
@@ -118,8 +118,8 @@ Canary в production (`scripts/canary.sh`, ingress-nginx):
 | 50% | 42 из 100 | 0 |
 
 Blue-Green на Istio: отдельный workflow `blue-green.yml`, запускается кнопкой в Actions.
-blue — версия `stable`, green — новая. Green проверяется по заголовку `x-version: green`,
-потом VirtualService переключает на неё весь трафик.
+blue: версия `stable`, green: новая. Green проверяется по заголовку `x-version: green`,
+потом VirtualService переключает на нее весь трафик.
 
 | Запуск | До переключения | Проверка green | После переключения |
 |---|---|---|---|
@@ -130,10 +130,10 @@ Shadow на Istio: отдельный workflow `shadow.yml`, запускает�
 Пользователям отвечает старая версия (`stable`), а новая получает копию каждого запроса.
 Ответы новой версии никому не отправляются, их только сравнивают со старой.
 
-| Запуск | Ошибки у пользователей | Копий у новой версии | Её ошибки | Ответы совпали |
+| Запуск | Ошибки у пользователей | Копий у новой версии | Ее ошибки | Ответы совпали |
 |---|---|---|---|---|
 | обычный | 0 из 30 | 30 | 0 | 30 из 30 |
-| новая версия сломана | 0 из 30 | 30 | 30 | — |
+| новая версия сломана | 0 из 30 | 30 | 30 | - |
 
 Даже сломанная новая версия пользователям не мешает.
 

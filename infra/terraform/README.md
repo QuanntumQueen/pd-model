@@ -15,7 +15,7 @@ bash scripts/tf_check.sh
 bootstrap/                бакет для state
 environments/staging/     тестовое окружение
 environments/production/  рабочее окружение
-modules/vpc/              сеть и подсети в трёх зонах, NAT
+modules/vpc/              сеть и подсети в трех зонах, NAT
 modules/kubernetes/       кластер, узлы CPU и GPU, security groups
 modules/storage/          бакеты dvc, mlflow, drift и Container Registry
 modules/monitoring/       Cloud Logging и дашборд
@@ -38,14 +38,14 @@ modules/monitoring/       Cloud Logging и дашборд
 
 Security groups закрывают сеть снаружи. API кластера открыт только адресам из `admin_cidrs`,
 у этой переменной нет значения по умолчанию. Узлы без публичных IP, в интернет выходят через NAT.
-Внутри кластера включён Calico, правила NetworkPolicy будут вместе с манифестами (этап 3).
+Внутри кластера включен Calico, правила NetworkPolicy будут вместе с манифестами (этап 3).
 
 Секреты кластера и бакеты шифруются ключами KMS. У сервисных аккаунтов минимальные роли:
 например, узлы могут только скачивать образы из реестра.
 
 ## State
 
-State лежит в бакете Object Storage. Бакет создаёт `bootstrap`, у него самого state локальный.
+State лежит в бакете Object Storage. Бакет создает `bootstrap`, у него самого state локальный.
 От одновременного запуска двух `apply` защищает `use_lockfile`.
 
 ## Как развернуть
